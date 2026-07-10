@@ -1,0 +1,158 @@
+package templates
+
+import (
+	"fmt"
+	"gestir/db"
+	"time"
+)
+
+templ ExpensesPage(expenses []db.Expense, expenseAccounts []db.Account, stats *db.DashboardStats, settings db.CompanySettings) {
+	@Layout("المصروفات والخزينة", "expenses", settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">المصروفات وحسابات الخزينة</h1>
+				<p class="text-sm text-slate-400 mt-1">تسجيل وإدارة المصروفات التشغيلية والمصاريف العمومية للشركة وتأثيرها على الصندوق والبنك.</p>
+			</div>
+			<div>
+				<button class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="openAddExpenseModal()">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					تسجيل مصروف جديد
+				</button>
+			</div>
+		</div>
+
+		<!-- بطاقات أرصدة الخزينة الإجمالية للمصاريف -->
+		<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-2">
+				<span class="text-sm text-slate-400 font-semibold">إجمالي المصروفات</span>
+				<div class="text-2xl font-bold text-rose-400">{ fmt.Sprintf("%.2f", stats.TotalExpenses) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">مجموع سندات الصرف المصدّرة</div>
+			</div>
+
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-2">
+				<span class="text-sm text-slate-400 font-semibold">السيولة في الخزينة (نقداً)</span>
+				<div class="text-2xl font-bold text-emerald-400">{ fmt.Sprintf("%.2f", stats.CashBalance) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">رصيد حساب الصندوق الرئيسي (1010)</div>
+			</div>
+
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-2">
+				<span class="text-sm text-slate-400 font-semibold">السيولة البنكية</span>
+				<div class="text-2xl font-bold text-sky-400">{ fmt.Sprintf("%.2f", stats.BankBalance) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">رصيد الحساب الجاري بالبنك (1020)</div>
+			</div>
+		</div>
+
+		<!-- جدول المصروفات -->
+		<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden slide-up">
+			<div class="p-5 border-b border-slate-800">
+				<div class="text-base font-extrabold text-white">سجل المصروفات التشغيلية</div>
+			</div>
+			<table class="w-full text-right border-collapse">
+				<thead>
+					<tr>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">البيان / الوصف</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">بند المصروف (الحساب المدين)</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">مصدر الدفع (الحساب الدائن)</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">التاريخ</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">القيمة المخرجة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">بواسطة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 no-print" style="text-align: center;">الإجراءات</th>
+					</tr>
+				</thead>
+				<tbody>
+					if len(expenses) == 0 {
+						<tr>
+							<td colspan="7" class="text-center text-slate-500 py-8">لا توجد مصروفات مسجلة بعد.</td>
+						</tr>
+					} else {
+						for _, e := range expenses {
+							<tr class="hover:bg-slate-850/20 transition-all">
+								<td class="p-4 border-b border-slate-800 font-semibold text-white">{ e.Description }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">{ e.AccountName }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">
+									if e.PaymentSource == "CASH" {
+										<span class="text-emerald-400 font-medium">الخزينة (نقداً)</span>
+									} else {
+										<span class="text-sky-400 font-medium">الحساب البنكي</span>
+									}
+								</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">{ e.Date.Format("2006-01-02") }</td>
+								<td class="p-4 border-b border-slate-800 font-bold text-rose-400">{ fmt.Sprintf("%.2f", e.Amount) } { settings.Currency }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-400">{ e.CreatedBy }</td>
+								<td class="p-4 border-b border-slate-800 no-print" style="text-align: center;">
+									<button class="edit-expense-btn inline-flex items-center justify-center bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-bold rounded-lg px-3 py-1.5 text-xs transition-all duration-200 cursor-pointer"
+										data-id={ fmt.Sprintf("%d", e.ID) }
+										data-account-id={ fmt.Sprintf("%d", e.AccountID) }
+										data-payment-source={ e.PaymentSource }
+										data-amount={ fmt.Sprintf("%f", e.Amount) }
+										data-description={ e.Description }
+										data-date={ e.Date.Format("2006-01-02") }
+										onclick="openEditExpenseModal(this)">
+										تعديل
+									</button>
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+
+		<!-- مودال إضافة مصروف جديد -->
+		<div id="add-expense-modal" class="modal-overlay">
+			<div class="modal-content !max-w-xl">
+				<div class="modal-header">
+					<h3 class="modal-title">تسجيل سند صرف مصروف جديد</h3>
+					<button class="modal-close" onclick="closeModal('add-expense-modal')">✕</button>
+				</div>
+				<form action="/expenses/create" method="POST">
+					<input type="hidden" name="id" />
+					<div class="modal-body flex flex-col gap-4">
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">نوع / بند المصروف *</label>
+								<select name="account_id" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" required>
+									<option value="" disabled selected>اختر الحساب</option>
+									for _, acc := range expenseAccounts {
+										<option value={ fmt.Sprintf("%d", acc.ID) }>{ acc.Name } ({ acc.Code })</option>
+									}
+								</select>
+							</div>
+
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">طريقة الدفع (المصدر) *</label>
+								<select name="payment_source" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" required>
+									<option value="CASH">نقداً من الخزينة الرئيسية</option>
+									<option value="BANK">خصم من الحساب البنكي</option>
+								</select>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">القيمة المالية (المبلغ) *</label>
+								<input type="number" name="amount" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" placeholder="0.00" min="0.01" step="any" required />
+							</div>
+
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">التاريخ *</label>
+								<input type="date" name="date" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" value={ time.Now().Format("2006-01-02") } required />
+							</div>
+						</div>
+
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">البيان / تفاصيل الصرف *</label>
+							<input type="text" name="description" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" placeholder="مثال: سداد فاتورة الكهرباء لشهر يونيو، دفع إيجار المعرض" required />
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="closeModal('add-expense-modal')">إلغاء</button>
+						<button type="submit" class="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">حفظ المصروف وترحيله</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}

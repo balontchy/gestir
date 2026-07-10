@@ -1,0 +1,259 @@
+package templates
+
+import (
+	"fmt"
+	"gestir/db"
+)
+
+templ ProductsPage(products []db.Product, categories []db.Category, settings db.CompanySettings) {
+	@Layout("إدارة المنتجات والمستودعات", "products", settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">إدارة المنتجات والمستودعات</h1>
+				<p class="text-sm text-slate-400 mt-1">إضافة وتعديل أصناف المنتجات وتعديل كميات المخزون يدوياً.</p>
+			</div>
+			<div class="flex items-center gap-3">
+				<button class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 border border-slate-700 cursor-pointer" onclick="openModal('adjust-stock-modal')">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4 text-slate-400">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+					</svg>
+					تسوية مخزون يدوية
+				</button>
+				<button class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="openAddProductModal()">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					إضافة منتج جديد
+				</button>
+			</div>
+		</div>
+
+		<!-- قسم البحث والفلترة -->
+		<div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex gap-6 items-center flex-wrap">
+			<div class="flex flex-col gap-2">
+				<label class="text-xs text-slate-400 font-bold">ابحث في المنتجات</label>
+				<input type="text" name="search" placeholder="ابحث باسم المنتج أو SKU..." class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2 text-sm w-72 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+					hx-get="/products" hx-trigger="keyup changed delay:250ms" hx-target="#products-table-body" hx-include="[name='category_id']" />
+			</div>
+			
+			<div class="flex flex-col gap-2">
+				<label class="text-xs text-slate-400 font-bold">تصنيف المنتجات</label>
+				<select name="category_id" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2 text-sm w-52 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all"
+					hx-get="/products" hx-trigger="change" hx-target="#products-table-body" hx-include="[name='search']">
+					<option value="0">كل التصنيفات</option>
+					for _, cat := range categories {
+						<option value={ fmt.Sprintf("%d", cat.ID) }>{ cat.Name }</option>
+					}
+				</select>
+			</div>
+		</div>
+
+		<!-- جدول المنتجات -->
+		<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+			<table class="w-full text-right border-collapse">
+				<thead>
+					<tr>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">SKU (باركود)</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">اسم المنتج</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">التصنيف</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">سعر الشراء</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">سعر البيع</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الكمية المتوفرة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الحد الأدنى</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الحالة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 no-print" style="text-align: center;">الإجراءات</th>
+					</tr>
+				</thead>
+				<tbody id="products-table-body">
+					@ProductRows(products, settings)
+				</tbody>
+			</table>
+		</div>
+
+		<!-- مودال إضافة منتج جديد -->
+		<div id="add-product-modal" class="modal-overlay">
+			<div class="modal-content !max-w-xl">
+				<div class="modal-header">
+					<h3 class="modal-title">إضافة منتج جديد للمستودع</h3>
+					<button class="modal-close" onclick="closeModal('add-product-modal')">✕</button>
+				</div>
+				<form action="/products/create" method="POST">
+					<input type="hidden" name="id" />
+					<div class="modal-body flex flex-col gap-4">
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">رمز SKU أو باركود المنتج *</label>
+								<input type="text" name="sku" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="مثال: ELE-LAP-05" required />
+							</div>
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">اسم المنتج *</label>
+								<input type="text" name="name" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="مثال: لابتوب ديل كور i7" required />
+							</div>
+						</div>
+						
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">تصنيف المنتج *</label>
+								<div class="flex gap-2">
+									<select name="category_id" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none flex-grow" required>
+										<option value="" disabled selected>اختر التصنيف</option>
+										for _, cat := range categories {
+											<option value={ fmt.Sprintf("%d", cat.ID) }>{ cat.Name }</option>
+										}
+									</select>
+									<button type="button" class="bg-slate-850 hover:bg-slate-800 text-slate-300 rounded-xl px-3.5 py-2 text-sm border border-slate-800 cursor-pointer transition-all font-bold" onclick="openModal('add-category-modal')" title="إضافة تصنيف جديد">
+										+
+									</button>
+								</div>
+							</div>
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">حد الطلب / الحد الأدنى</label>
+								<input type="number" name="min_stock_level" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" value="5" min="0" step="any" />
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">سعر الشراء (التكلفة) *</label>
+								<input type="number" name="purchase_price" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="0.00" min="0" step="any" required />
+							</div>
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">سعر البيع الافتراضي *</label>
+								<input type="number" name="selling_price" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="0.00" min="0" step="any" required />
+							</div>
+						</div>
+
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">وصف المنتج</label>
+							<textarea name="description" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" rows="3" placeholder="أدخل تفاصيل ومواصفات المنتج هنا..."></textarea>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="closeModal('add-product-modal')">إلغاء</button>
+						<button type="submit" class="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">حفظ المنتج</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- مودال تسوية المخزون يدوياً -->
+		<div id="adjust-stock-modal" class="modal-overlay">
+			<div class="modal-content !max-w-xl">
+				<div class="modal-header">
+					<h3 class="modal-title">تسوية المخزون يدوياً (جرد / تلف)</h3>
+					<button class="modal-close" onclick="closeModal('adjust-stock-modal')">✕</button>
+				</div>
+				<form action="/products/adjust-stock" method="POST">
+					<div class="modal-body flex flex-col gap-4">
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">اختر المنتج *</label>
+							<select name="product_id" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" required>
+								<option value="" disabled selected>اختر المنتج</option>
+								for _, p := range products {
+									<option value={ fmt.Sprintf("%d", p.ID) }>{ p.Name } ({ p.SKU }) - متوفر: { fmt.Sprintf("%.2f", p.StockQuantity) }</option>
+								}
+							</select>
+						</div>
+
+						<div class="grid grid-cols-2 gap-4">
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">نوع التسوية *</label>
+								<select name="type" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" required>
+									<option value="IN">إدخل مخزن (+) (زيادة)</option>
+									<option value="OUT">إخراج مخزن (-) (تلف / شطب)</option>
+									<option value="SET">تعيين كمية محددة (=) (تسوية جردية)</option>
+								</select>
+							</div>
+							<div class="flex flex-col gap-2">
+								<label class="text-sm font-semibold text-slate-300">الكمية *</label>
+								<input type="number" name="quantity" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" min="0.01" step="any" placeholder="0.00" required />
+							</div>
+						</div>
+
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">السبب / البيان *</label>
+							<input type="text" name="reason" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="مثال: تسوية جردية سنوية، شطب بضاعة تالفة" required />
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="closeModal('adjust-stock-modal')">إلغاء</button>
+						<button type="submit" class="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">تنفيذ التسوية</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- مودال إضافة تصنيف جديد -->
+		<div id="add-category-modal" class="modal-overlay" style="z-index: 60;">
+			<div class="modal-content !max-w-md">
+				<div class="modal-header">
+					<h3 class="modal-title">إضافة تصنيف جديد</h3>
+					<button type="button" class="modal-close" onclick="closeModal('add-category-modal')">✕</button>
+				</div>
+				<form action="/categories/create" method="POST">
+					<div class="modal-body flex flex-col gap-4">
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">اسم التصنيف *</label>
+							<input type="text" name="name" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" placeholder="مثال: أجهزة ذكية، خدمات" required />
+						</div>
+						<div class="flex flex-col gap-2">
+							<label class="text-sm font-semibold text-slate-300">الوصف</label>
+							<textarea name="description" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none" rows="2" placeholder="وصف اختياري للتصنيف..."></textarea>
+						</div>
+					</div>
+					<div class="modal-footer">
+						<button type="button" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="closeModal('add-category-modal')">إلغاء</button>
+						<button type="submit" class="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">حفظ التصنيف</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+templ ProductRows(products []db.Product, settings db.CompanySettings) {
+	if len(products) == 0 {
+		<tr>
+			<td colspan="9" class="text-center text-slate-500 py-8">لا توجد منتجات مطابقة لعملية البحث.</td>
+		</tr>
+	} else {
+		for _, p := range products {
+			<tr class="hover:bg-slate-850/20 transition-all">
+				<td class="p-4 border-b border-slate-800 font-bold text-slate-300">{ p.SKU }</td>
+				<td class="p-4 border-b border-slate-800 font-semibold text-white">{ p.Name }</td>
+				<td class="p-4 border-b border-slate-800 text-slate-300">{ p.CategoryName }</td>
+				<td class="p-4 border-b border-slate-800 text-slate-300">{ fmt.Sprintf("%.2f", p.PurchasePrice) } { settings.Currency }</td>
+				<td class="p-4 border-b border-slate-800 text-slate-300">{ fmt.Sprintf("%.2f", p.SellingPrice) } { settings.Currency }</td>
+				<td class="p-4 border-b border-slate-800 font-bold text-slate-200">{ fmt.Sprintf("%.2f", p.StockQuantity) }</td>
+				<td class="p-4 border-b border-slate-800 text-slate-400">{ fmt.Sprintf("%.2f", p.MinStockLevel) }</td>
+				<td class="p-4 border-b border-slate-800">
+					if p.StockQuantity <= 0 {
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">نفاد مخزون</span>
+					} else if p.StockQuantity <= p.MinStockLevel {
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400">منخفض</span>
+					} else {
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">متوفر</span>
+					}
+				</td>
+				<td class="p-4 border-b border-slate-800 no-print flex gap-2 justify-center">
+					<button class="edit-product-btn inline-flex items-center justify-center bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-bold rounded-lg px-3 py-1.5 text-xs transition-all duration-200 cursor-pointer"
+					   data-id={ fmt.Sprintf("%d", p.ID) }
+					   data-sku={ p.SKU }
+					   data-name={ p.Name }
+					   data-category-id={ fmt.Sprintf("%d", p.CategoryID) }
+					   data-purchase-price={ fmt.Sprintf("%f", p.PurchasePrice) }
+					   data-selling-price={ fmt.Sprintf("%f", p.SellingPrice) }
+					   data-min-stock-level={ fmt.Sprintf("%f", p.MinStockLevel) }
+					   data-description={ p.Description }
+					   onclick="openEditProductModal(this)">
+						تعديل
+					</button>
+					<a href={ templ.URL(fmt.Sprintf("/products/delete/%d", p.ID)) } class="inline-flex items-center justify-center bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold rounded-lg px-3 py-1.5 text-xs transition-all duration-200 cursor-pointer" 
+					   onclick="return confirm('هل أنت متأكد من حذف هذا المنتج؟ قد يؤدي هذا لحذف حركات المخزون المرتبطة به.')">
+						حذف
+					</a>
+				</td>
+			</tr>
+		}
+	}
+}

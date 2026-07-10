@@ -1,0 +1,365 @@
+package templates
+
+import (
+	"fmt"
+	"gestir/db"
+	"time"
+)
+
+templ InvoicesPage(invoices []db.Invoice, invType string, settings db.CompanySettings) {
+	@Layout(map[bool]string{true: "فواتير المبيعات", false: "فواتير المشتريات"}[invType == "SALES"], map[bool]string{true: "sales", false: "purchase"}[invType == "SALES"], settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">{ map[bool]string{true: "فواتير المبيعات", false: "فواتير المشتريات"}[invType == "SALES"] }</h1>
+				<p class="text-sm text-slate-400 mt-1">{ map[bool]string{true: "إدارة ومتابعة فواتير مبيعات العملاء وتوليد قيود اليومية المحاسبية الخاصة بها تلقائياً.", false: "إدارة ومتابعة فواتير شراء البضائع وتوريدها للمخازن وتحديث حسابات الموردين."}[invType == "SALES"] }</p>
+			</div>
+			<div>
+				<a href={ templ.URL(fmt.Sprintf("/invoices/%s/new", map[bool]string{true: "sales", false: "purchase"}[invType == "SALES"])) } class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					{ map[bool]string{true: "إنشاء فاتورة مبيعات", false: "تسجيل فاتورة مشتريات"}[invType == "SALES"] }
+				</a>
+			</div>
+		</div>
+
+		<!-- جدول الفواتير -->
+		<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden slide-up">
+			<div class="p-5 border-b border-slate-800">
+				<div class="text-base font-extrabold text-white">سجل الفواتير الصادرة والواردة</div>
+			</div>
+			<table class="w-full text-right border-collapse">
+				<thead>
+					<tr>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">رقم الفاتورة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">{ map[bool]string{true: "العميل", false: "المورد"}[invType == "SALES"] }</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">التاريخ</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">المجموع الصافي</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الضريبة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الإجمالي الكلي</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">طريقة الدفع</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الحالة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 no-print" style="text-align: center;">الإجراءات</th>
+					</tr>
+				</thead>
+				<tbody>
+					if len(invoices) == 0 {
+						<tr>
+							<td colspan="9" class="text-center text-slate-500 py-8">لا توجد فواتير مسجلة بعد.</td>
+						</tr>
+					} else {
+						for _, inv := range invoices {
+							<tr class="hover:bg-slate-850/20 transition-all">
+								<td class="p-4 border-b border-slate-800 font-bold text-indigo-400">{ inv.InvoiceNumber }</td>
+								<td class="p-4 border-b border-slate-800 font-semibold text-white">{ inv.EntityName }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">{ inv.Date.Format("2006-01-02") }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">{ fmt.Sprintf("%.2f", inv.Subtotal - inv.Discount) } { settings.Currency }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">{ fmt.Sprintf("%.2f", inv.TaxAmount) } { settings.Currency }</td>
+								<td class="p-4 border-b border-slate-800 font-bold text-slate-100">{ fmt.Sprintf("%.2f", inv.Total) } { settings.Currency }</td>
+								<td class="p-4 border-b border-slate-800 text-slate-300">
+									if inv.PaymentMethod == "CASH" {
+										<span>نقدي (الخزينة)</span>
+									} else if inv.PaymentMethod == "BANK_TRANSFER" {
+										<span>حوالة بنكية</span>
+									} else {
+										<span>آجل (على الحساب)</span>
+									}
+								</td>
+								<td class="p-4 border-b border-slate-800">
+									if inv.Status == "PAID" {
+										<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">مدفوعة بالكامل</span>
+									} else if inv.Status == "PARTIAL" {
+										<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400">مدفوعة جزئياً</span>
+									} else {
+										<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">غير مدفوعة</span>
+									}
+								</td>
+								<td class="p-4 border-b border-slate-800 no-print" style="text-align: center;">
+									<a href={ templ.URL(fmt.Sprintf("/invoices/view/%d", inv.ID)) } class="inline-flex items-center justify-center bg-slate-850 hover:bg-slate-800 text-slate-200 border border-slate-700 font-semibold rounded-lg px-3 py-1.5 text-xs transition-all duration-200 cursor-pointer">
+										عرض الفاتورة / طباعة
+									</a>
+								</td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+templ InvoiceCreatePage(contacts []db.Contact, products []db.Product, invType string, settings db.CompanySettings) {
+	@Layout(map[bool]string{true: "فاتورة مبيعات جديدة", false: "فاتورة مشتريات جديدة"}[invType == "SALES"], map[bool]string{true: "sales", false: "purchase"}[invType == "SALES"], settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">{ map[bool]string{true: "فاتورة مبيعات جديدة", false: "تسجيل فاتورة مشتريات جديدة"}[invType == "SALES"] }</h1>
+				<p class="text-sm text-slate-400 mt-1">أدخل تفاصيل الفاتورة، واختر بنود البضائع لحساب الإجماليات وخصم/إضافة الكميات تلقائياً.</p>
+			</div>
+			<div>
+				<a href={ templ.URL(fmt.Sprintf("/invoices/%s", map[bool]string{true: "sales", false: "purchase"}[invType == "SALES"])) } class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 border border-slate-700 cursor-pointer">إلغاء والعودة</a>
+			</div>
+		</div>
+
+		<!-- قائمة المنتجات المخبأة لاستعمالها في جافا سكريبت لإدراج خيارات السطور ديناميكياً -->
+		<div id="product-select-template" style="display: none;">
+			<option value="" disabled selected>اختر المنتج</option>
+			for _, p := range products {
+				<option value={ fmt.Sprintf("%d", p.ID) } data-sell-price={ fmt.Sprintf("%f", p.SellingPrice) } data-buy-price={ fmt.Sprintf("%f", p.PurchasePrice) }>
+					{ p.Name } ({ p.SKU })
+				</option>
+			}
+		</div>
+
+		<form action="/invoices/create" method="POST" class="slide-up">
+			<!-- نوع الفاتورة مخفي -->
+			<input type="hidden" id="invoice-type" name="type" value={ invType } />
+
+			<div class="bg-slate-900 border border-slate-800 border-radius-lg rounded-2xl p-6 flex flex-col gap-6">
+				<!-- معلومات الفاتورة الأساسية -->
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+					<div class="flex flex-col gap-2">
+						<label class="text-sm font-semibold text-slate-300">{ map[bool]string{true: "العميل *", false: "المورد *"}[invType == "SALES"] }</label>
+						<select id="inv-entity" name="entity_id" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" required>
+							<option value="" disabled selected>اختر { map[bool]string{true: "العميل", false: "المورد"}[invType == "SALES"] }</option>
+							for _, c := range contacts {
+								<option value={ fmt.Sprintf("%d", c.ID) }>{ c.Name } { c.Phone }</option>
+							}
+						</select>
+					</div>
+
+					<div class="flex flex-col gap-2">
+						<label class="text-sm font-semibold text-slate-300">تاريخ الفاتورة *</label>
+						<input type="date" name="date" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" value={ time.Now().Format("2006-01-02") } required />
+					</div>
+
+					<div class="flex flex-col gap-2">
+						<label class="text-sm font-semibold text-slate-300">طريقة الدفع *</label>
+						<select name="payment_method" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" required>
+							<option value="CASH">نقدي (الخزينة)</option>
+							<option value="BANK_TRANSFER">تحويل بنكي</option>
+							<option value="CREDIT">آجل (على الحساب)</option>
+						</select>
+					</div>
+				</div>
+
+				<!-- جدول بنود الفاتورة الديناميكي -->
+				<div>
+					<div class="flex justify-between items-center mb-4">
+						<h3 class="text-base font-extrabold text-white">بنود الفاتورة</h3>
+						<button type="button" id="btn-add-item" class="inline-flex items-center justify-center bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg px-4 py-2 text-xs border border-slate-700 cursor-pointer">
+							+ إضافة بند
+						</button>
+					</div>
+
+					<table class="w-full text-right border-collapse">
+						<thead>
+							<tr>
+								<th class="p-3 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[45%]">المنتج</th>
+								<th class="p-3 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[15%]">الكمية</th>
+								<th class="p-3 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[18%]">سعر الوحدة ({ settings.Currency })</th>
+								<th class="p-3 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[15%] text-center">الإجمالي</th>
+								<th class="p-3 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[7%] text-center">حذف</th>
+							</tr>
+						</thead>
+						<tbody id="invoice-items-body" class="divide-y divide-slate-850">
+							<!-- سيتم إدراج الأسطر هنا ديناميكياً بجافا سكريبت -->
+						</tbody>
+					</table>
+				</div>
+
+				<!-- ملخص الفاتورة والحسابات -->
+				<div class="flex flex-col md:flex-row justify-between items-start border-t border-slate-800 pt-6 gap-8">
+					<!-- ملاحظات الفاتورة -->
+					<div class="flex flex-col gap-2 w-full md:max-w-[50%]">
+						<label class="text-sm font-semibold text-slate-300">ملاحظات وشروط الفاتورة</label>
+						<textarea name="notes" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none w-full" rows="4" placeholder="اكتب شروط الدفع، تفاصيل التسليم، أو أي شروط أخرى هنا..."></textarea>
+					</div>
+
+					<!-- المجموع والضرائب والخصم -->
+					<div class="bg-slate-950/40 p-6 rounded-2xl border border-slate-800 flex flex-col gap-3 w-80">
+						<div class="flex justify-between items-center text-sm">
+							<span class="text-slate-400">المجموع الفرعي:</span>
+							<span class="font-semibold text-slate-200"><span id="subtotal-display">0.00</span> { settings.Currency }</span>
+							<input type="hidden" id="input-subtotal" name="subtotal" value="0.00" />
+						</div>
+
+						<div class="flex flex-col gap-1.5">
+							<label class="text-xs text-slate-400">خصم إضافي قيمة:</label>
+							<input type="number" id="input-discount" name="discount" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-3 py-1.5 text-xs focus:border-indigo-500 outline-none w-full" value="0" min="0" step="any" />
+						</div>
+
+						<div class="flex flex-col gap-1.5">
+							<label class="text-xs text-slate-400">نسبة ضريبة القيمة المضافة:</label>
+							<select id="input-tax-rate" name="tax_rate" class="bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-3 py-1.5 text-xs focus:border-indigo-500 outline-none w-full">
+								<option value="0.15" selected>15% (الضريبة القياسية)</option>
+								<option value="0.05">5% (ضريبة مخفضة)</option>
+								<option value="0.0">0% (معفى من الضريبة)</option>
+							</select>
+						</div>
+
+						<div class="flex justify-between items-center text-sm border-t border-slate-850 pt-3">
+							<span class="text-slate-400">قيمة الضريبة المضافة:</span>
+							<span class="font-semibold text-slate-200"><span id="tax-display">0.00</span> { settings.Currency }</span>
+							<input type="hidden" id="input-tax-amount" name="tax_amount" value="0.00" />
+						</div>
+
+						<div class="flex justify-between items-center text-base font-bold text-emerald-400 border-t border-slate-800 pt-3">
+							<span>الإجمالي النهائي:</span>
+							<span><span id="total-display">0.00</span> { settings.Currency }</span>
+							<input type="hidden" id="input-total" name="total" value="0.00" />
+						</div>
+					</div>
+				</div>
+
+				<div class="flex justify-end gap-3 border-t border-slate-800 pt-5">
+					<button type="submit" class="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-6 py-2.5 text-sm transition-all duration-200 cursor-pointer w-40">حفظ الفاتورة وترحيلها</button>
+				</div>
+			</div>
+		</form>
+
+		<script>
+			document.addEventListener("DOMContentLoaded", function() {
+				initInvoiceCreator();
+			});
+		</script>
+	}
+}
+
+templ InvoiceViewPage(inv *db.Invoice, settings db.CompanySettings) {
+	@Layout(fmt.Sprintf("فاتورة رقم %s", inv.InvoiceNumber), map[bool]string{true: "sales", false: "purchase"}[inv.Type == "SALES"], settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800 no-print">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">عرض الفاتورة وتفاصيلها المحاسبية</h1>
+				<p class="text-sm text-slate-400 mt-1">استعراض الفاتورة المرجعية، طباعتها للعميل، وتتبع القيود المزدوجة المتولدة منها في النظام.</p>
+			</div>
+			<div class="flex items-center gap-3">
+				<a href={ templ.URL(fmt.Sprintf("/invoices/%s", map[bool]string{true: "sales", false: "purchase"}[inv.Type == "SALES"])) } class="inline-flex items-center justify-center bg-slate-850 hover:bg-slate-800 text-slate-200 border border-slate-700 font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer">
+					العودة للقائمة
+				</a>
+				<button class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200 cursor-pointer" onclick="printInvoice()">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.82l-.24 1.35c-.14.78.43 1.5 1.23 1.5h7.58c.8 0 1.37-.72 1.23-1.5l-.24-1.35m-10.8 0h10.8m-10.8 0a1.5 1.5 0 01-1.35-1.63L4.1 6.8c.07-.36.38-.63.75-.63h14.3c.37 0 .68.27.75.63l.63 5.39a1.5 1.5 0 01-1.35 1.63M16.5 6V4.5L15 3H9L7.5 4.5V6" />
+					</svg>
+					طباعة الفاتورة
+				</button>
+			</div>
+		</div>
+
+		<!-- كارت الفاتورة للطباعة والعرض -->
+		<div class="bg-slate-900 border border-slate-800 rounded-3xl p-10 flex flex-col gap-8 max-w-4xl mx-auto print-full-width shadow-xl">
+			<!-- الجزء العلوي من الفاتورة -->
+			<div class="flex justify-between items-start border-b border-slate-800 pb-6">
+				<div>
+					<h2 class="text-2xl font-extrabold text-emerald-400 mb-1">{ settings.Name }</h2>
+					<p class="text-sm text-slate-400">{ settings.Address }</p>
+					<p class="text-sm text-slate-400">الهاتف: { settings.Phone } | البريد: { settings.Email }</p>
+					<p class="text-sm text-slate-300 font-bold mt-1">الرقم الضريبي: { settings.TaxID }</p>
+				</div>
+				<div style="text-align: left;">
+					<h2 class="text-2xl font-extrabold text-white mb-1">
+						{ map[bool]string{true: "فاتورة مبيعات مبسطة", false: "فاتورة مشتريات"}[inv.Type == "SALES"] }
+					</h2>
+					<p class="text-base font-bold text-indigo-400">رقم: { inv.InvoiceNumber }</p>
+				</div>
+			</div>
+
+			<!-- تفاصيل الفاتورة -->
+			<div class="grid grid-cols-2 gap-10">
+				<div>
+					<h4 class="text-xs text-slate-500 mb-2 font-bold uppercase tracking-wider">معلومات الفاتورة:</h4>
+					<div class="flex flex-col gap-1.5 text-sm">
+						<div class="flex justify-between">
+							<span class="text-slate-400">تاريخ الإصدار:</span>
+							<span class="font-semibold text-slate-200">{ inv.Date.Format("2006-01-02") }</span>
+						</div>
+						<div class="flex justify-between">
+							<span class="text-slate-400">طريقة الدفع:</span>
+							<span class="font-semibold text-slate-200">
+								if inv.PaymentMethod == "CASH" {
+									<span>نقدي</span>
+								} else if inv.PaymentMethod == "BANK_TRANSFER" {
+									<span>تحويل بنكي</span>
+								} else {
+									<span>آجل (على الحساب)</span>
+								}
+							</span>
+						</div>
+						<div class="flex justify-between">
+							<span class="text-slate-400">حالة السداد:</span>
+							<span class="font-semibold">
+								if inv.Status == "PAID" {
+									<span class="text-emerald-400">مدفوعة بالكامل</span>
+								} else if inv.Status == "PARTIAL" {
+									<span class="text-amber-400">مدفوعة جزئياً</span>
+								} else {
+									<span class="text-rose-400">غير مدفوعة</span>
+								}
+							</span>
+						</div>
+					</div>
+				</div>
+
+				<div>
+					<h4 class="text-xs text-slate-500 mb-2 font-bold uppercase tracking-wider">{ map[bool]string{true: "العميل المستفيد:", false: "المورد المصدر:"}[inv.Type == "SALES"] }</h4>
+					<h3 class="text-lg font-bold text-slate-200 mb-1">{ inv.EntityName }</h3>
+					<p class="text-xs text-slate-400">جميع جهات الاتصال والبيانات مسجلة ومؤكدة محاسبياً في النظام.</p>
+				</div>
+			</div>
+
+			<!-- بنود الفاتورة في جدول -->
+			<table class="w-full text-right border-collapse mt-4">
+				<thead>
+					<tr>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[10%]">#</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[20%]">SKU (الرمز)</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[40%]">اسم الصنف والمنتج</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[10%] text-center">الكمية</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[10%]">سعر الوحدة</th>
+						<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800 w-[10%] text-center">الإجمالي</th>
+					</tr>
+				</thead>
+				<tbody>
+					for idx, item := range inv.Items {
+						<tr class="hover:bg-slate-850/10">
+							<td class="p-4 border-b border-slate-800 text-slate-400">{ fmt.Sprintf("%d", idx+1) }</td>
+							<td class="p-4 border-b border-slate-800 font-bold text-slate-400">{ item.ProductSKU }</td>
+							<td class="p-4 border-b border-slate-800 font-semibold text-slate-200">{ item.ProductName }</td>
+							<td class="p-4 border-b border-slate-800 text-center text-slate-200">{ fmt.Sprintf("%.2f", item.Quantity) }</td>
+							<td class="p-4 border-b border-slate-800 text-slate-300">{ fmt.Sprintf("%.2f", item.UnitPrice) } { settings.Currency }</td>
+							<td class="p-4 border-b border-slate-800 font-bold text-slate-200 text-center">{ fmt.Sprintf("%.2f", item.Total) } { settings.Currency }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+
+			<!-- ملخص الفاتورة -->
+			<div class="flex flex-col md:flex-row justify-between items-start mt-4 gap-8">
+				<div class="flex-grow text-xs text-slate-400 max-w-[50%]">
+					<h4 class="font-bold text-slate-500 mb-2">ملاحظات الفاتورة:</h4>
+					<p class="leading-relaxed">{ inv.Notes }</p>
+				</div>
+				
+				<div class="w-80 flex flex-col gap-3 p-5 bg-slate-950/40 rounded-xl border border-slate-800 self-end">
+					<div class="flex justify-between items-center text-sm text-slate-400">
+						<span>المجموع قبل الضريبة:</span>
+						<span class="text-slate-200 font-medium">{ fmt.Sprintf("%.2f", inv.Subtotal) } { settings.Currency }</span>
+					</div>
+					if inv.Discount > 0 {
+						<div class="flex justify-between items-center text-sm text-slate-400">
+							<span>خصم ممنوح:</span>
+							<span class="text-rose-400 font-medium">-{ fmt.Sprintf("%.2f", inv.Discount) } { settings.Currency }</span>
+						</div>
+					}
+					<div class="flex justify-between items-center text-sm text-slate-400">
+						<span>الضريبة المضافة ({ fmt.Sprintf("%.0f", inv.TaxRate * 100) }%):</span>
+						<span class="text-slate-200 font-medium">{ fmt.Sprintf("%.2f", inv.TaxAmount) } { settings.Currency }</span>
+					</div>
+					<div class="flex justify-between items-center text-base font-bold text-emerald-400 border-t border-slate-800 pt-3">
+						<span>الإجمالي المستحق:</span>
+						<span>{ fmt.Sprintf("%.2f", inv.Total) } { settings.Currency }</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}

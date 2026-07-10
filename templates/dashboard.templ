@@ -1,0 +1,227 @@
+package templates
+
+import (
+	"fmt"
+	"gestir/db"
+)
+
+templ Dashboard(stats *db.DashboardStats, settings db.CompanySettings) {
+	@Layout("لوحة التحكم", "dashboard", settings) {
+		<div class="flex justify-between items-center pb-4 border-b border-slate-800">
+			<div>
+				<h1 class="text-2xl font-extrabold text-white">لوحة التحكم والملخص المالي</h1>
+				<p class="text-sm text-slate-400 mt-1">مرحباً بك! إليك نظرة عامة على نشاط الشركة ومؤشراتها المالية اليوم.</p>
+			</div>
+			<div>
+				<a href="/invoices/sales/new" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all duration-200">
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					فاتورة مبيعات جديدة
+				</a>
+			</div>
+		</div>
+
+		<!-- بطاقات الملخص المالي -->
+		<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+			<!-- المبيعات -->
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-3 relative overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-lg hover:shadow-emerald-500/5">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400 font-semibold">إجمالي المبيعات</span>
+					<div class="w-11 h-11 rounded-xl flex items-center justify-center bg-emerald-500/10 text-emerald-400">
+						<svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+						</svg>
+					</div>
+				</div>
+				<div class="text-2xl font-bold text-white">{ fmt.Sprintf("%.2f", stats.TotalSales) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">القيمة الإجمالية للمبيعات الصادرة</div>
+			</div>
+
+			<!-- المصاريف -->
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-3 relative overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-rose-500/40 hover:shadow-lg hover:shadow-rose-500/5">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400 font-semibold">المصروفات العامة</span>
+					<div class="w-11 h-11 rounded-xl flex items-center justify-center bg-rose-500/10 text-rose-400">
+						<svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" />
+						</svg>
+					</div>
+				</div>
+				<div class="text-2xl font-bold text-white">{ fmt.Sprintf("%.2f", stats.TotalExpenses) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">مجموع سندات الصرف والمصاريف التشغيلية</div>
+			</div>
+
+			<!-- صافي الأرباح -->
+			<div class="bg-slate-900 border border-indigo-500/20 rounded-2xl p-6 flex flex-col gap-3 relative overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-indigo-500/50 hover:shadow-lg hover:shadow-indigo-500/5" style="background: linear-gradient(135deg, var(--bg-surface) 0%, rgba(99, 102, 241, 0.05) 100%);">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400 font-semibold">صافي الأرباح (الخسائر)</span>
+					<div class="w-11 h-11 rounded-xl flex items-center justify-center bg-indigo-500/10 text-indigo-400">
+						<svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+						</svg>
+					</div>
+				</div>
+				<div class={ "text-2xl font-bold", templ.KV("text-emerald-400", stats.NetProfit >= 0), templ.KV("text-rose-400", stats.NetProfit < 0) }>
+					{ fmt.Sprintf("%.2f", stats.NetProfit) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span>
+				</div>
+				<div class="text-xs text-slate-500">المبيعات - تكلفة البضاعة المباعة - المصاريف</div>
+			</div>
+
+			<!-- قيمة المخزون الحالية -->
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-3 relative overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-amber-500/40 hover:shadow-lg hover:shadow-amber-500/5">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400 font-semibold">قيمة بضاعة المخزن</span>
+					<div class="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/10 text-amber-400">
+						<svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+						</svg>
+					</div>
+				</div>
+				<div class="text-2xl font-bold text-white">{ fmt.Sprintf("%.2f", stats.InventoryValue) } <span class="text-sm font-normal text-slate-400">{ settings.Currency }</span></div>
+				<div class="text-xs text-slate-500">القيمة الإجمالية للمنتجات (الكمية × التكلفة)</div>
+			</div>
+		</div>
+
+		<!-- تفاصيل السيولة وتنبيهات المخزون -->
+		<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-2">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400">السيولة في الخزينة (نقداً)</span>
+					<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">نشط</span>
+				</div>
+				<div class="text-xl font-bold text-white">{ fmt.Sprintf("%.2f", stats.CashBalance) } <span class="text-xs font-normal text-slate-400">{ settings.Currency }</span></div>
+			</div>
+			
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-2">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400">الرصيد في الحساب البنكي</span>
+					<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400">نشط</span>
+				</div>
+				<div class="text-xl font-bold text-white">{ fmt.Sprintf("%.2f", stats.BankBalance) } <span class="text-xs font-normal text-slate-400">{ settings.Currency }</span></div>
+			</div>
+
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-2">
+				<div class="flex justify-between items-center">
+					<span class="text-sm text-slate-400">تنبيهات نقص المخزون</span>
+					if stats.LowStockCount > 0 {
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400">هام</span>
+					} else {
+						<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">ممتاز</span>
+					}
+				</div>
+				<div class="text-xl font-bold text-white">{ fmt.Sprintf("%d", stats.LowStockCount) } منتجات</div>
+				<div class="text-xs text-slate-500">
+					if stats.LowStockCount > 0 {
+						<a href="/products" class="text-rose-400 underline hover:text-rose-300">عرض المنتجات النافدة</a>
+					} else {
+						<span>جميع المنتجات متوفرة بكفاية</span>
+					}
+				</div>
+			</div>
+		</div>
+
+		<!-- رسم بياني وجدول العمليات الأخيرة -->
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+			<!-- المخطط البياني -->
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col gap-4 lg:col-span-2">
+				<div class="text-base font-extrabold text-white">المبيعات الشهرية للأشهار الـ 6 الأخيرة</div>
+				
+				{{
+					maxSales := 0.0
+					for _, val := range stats.MonthlySales {
+						if val > maxSales {
+							maxSales = val
+						}
+					}
+					if maxSales == 0 {
+						maxSales = 1000.0
+					}
+				}}
+
+				<svg class="w-full h-[200px]" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+					<defs>
+						<linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color="#6366f1" />
+							<stop offset="100%" stop-color="rgba(99, 102, 241, 0.05)" />
+						</linearGradient>
+					</defs>
+
+					<!-- خطوط الشبكة -->
+					<line x1="50" y1="20" x2="550" y2="20" stroke="#1e293b" stroke-dasharray="4" />
+					<line x1="50" y1="70" x2="550" y2="70" stroke="#1e293b" stroke-dasharray="4" />
+					<line x1="50" y1="120" x2="550" y2="120" stroke="#1e293b" stroke-dasharray="4" />
+					<line x1="50" y1="170" x2="550" y2="170" stroke="#1e293b" />
+
+					<!-- المحور الصادي -->
+					<text x="40" y="24" fill="#64748b" font-size="10" text-anchor="end">{ fmt.Sprintf("%.0f", maxSales) }</text>
+					<text x="40" y="99" fill="#64748b" font-size="10" text-anchor="end">{ fmt.Sprintf("%.0f", maxSales*0.5) }</text>
+					<text x="40" y="174" fill="#64748b" font-size="10" text-anchor="end">0</text>
+
+					<!-- الأعمدة البيانية -->
+					for idx, sales := range stats.MonthlySales {
+						{{
+							xPos := 80 + idx*80
+							barHeight := (sales / maxSales) * 150
+							yPos := 170 - barHeight
+						}}
+						<rect x={ fmt.Sprintf("%d", xPos) } y={ fmt.Sprintf("%f", yPos) } width="40" height={ fmt.Sprintf("%f", barHeight) } fill="url(#barGrad)" rx="6" ry="6" />
+						
+						if sales > 0 {
+							<text x={ fmt.Sprintf("%d", xPos+20) } y={ fmt.Sprintf("%f", yPos-6) } fill="#f8fafc" font-size="10" font-weight="bold" text-anchor="middle">
+								{ fmt.Sprintf("%.0f", sales) }
+							</text>
+						}
+
+						<text x={ fmt.Sprintf("%d", xPos+20) } y="192" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle">
+							{ stats.MonthlyMonths[idx] }
+						</text>
+					}
+				</svg>
+			</div>
+
+			<!-- قائمة العمليات الأخيرة -->
+			<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+				<div class="p-5 border-b border-slate-800">
+					<div class="text-base font-extrabold text-white">آخر العمليات والفواتير</div>
+				</div>
+				<div class="flex-grow overflow-y-auto max-h-[220px]">
+					<table class="w-full text-right border-collapse text-xs">
+						<thead>
+							<tr>
+								<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">رقم الفاتورة</th>
+								<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">النوع</th>
+								<th class="bg-slate-900/50 p-4 text-xs font-semibold text-slate-400 border-b border-slate-800">الإجمالي</th>
+							</tr>
+						</thead>
+						<tbody>
+							if len(stats.RecentInvoices) == 0 {
+								<tr>
+									<td colspan="3" class="text-center text-slate-500 py-6">لا توجد عمليات مسجلة بعد</td>
+								</tr>
+							} else {
+								for _, inv := range stats.RecentInvoices {
+									<tr class="hover:bg-slate-800/10">
+										<td class="p-4 border-b border-slate-800">
+											<a href={ templ.URL(fmt.Sprintf("/invoices/view/%d", inv.ID)) } class="text-indigo-400 font-semibold hover:underline">
+												{ inv.InvoiceNumber }
+											</a>
+										</td>
+										<td class="p-4 border-b border-slate-800">
+											if inv.Type == "SALES" {
+												<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">مبيعات</span>
+											} else {
+												<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400">مشتريات</span>
+											}
+										</td>
+										<td class="p-4 border-b border-slate-800 font-bold text-slate-200">{ fmt.Sprintf("%.2f", inv.Total) }</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	}
+}
